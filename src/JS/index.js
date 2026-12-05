@@ -1,106 +1,181 @@
 import '../styles/main.css';
-import logo from '../assets/logo.png' ;
+import { CityAPI, meteoville } from './api';
+import { Router } from './router';
+import { renderFooter } from './pages/dashboard';
 
-import { CityAPI , meteoville} from './api'; 
+document.addEventListener('DOMContentLoaded', () => {
+  const api = new CityAPI();
+  const meteo = new meteoville();
+  const pageContainer = document.getElementById('pageContainer');
+  const footerContainer = document.getElementById('appFooter');
+  const router = new Router(pageContainer);
 
-document.addEventListener('DOMContentLoaded' , async()=>{
-    const api = new CityAPI();
-    const meteo = new meteoville();
+  const input = document.getElementById('cityInput');
+  const button = document.getElementById('searchBtn');
 
-    const input = document.querySelector('#cityInput');
-    const button = document.querySelector('#searchBtn');
-    const resulDiv = document.querySelector('.result');
-    const meteoDetails = document.querySelector('.meteo-details');
+  const sidebar = document.getElementById('sidebar');
+  const sidebarOverlay = document.getElementById('sidebarOverlay');
+  const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+  const closeSidebarBtn = document.getElementById('closeSidebarBtn');
 
-    const header = document.getElementById('header');
-    const logoImg = document.createElement('img');
-    
-    logoImg.src = logo;
-    logoImg.alt = 'Logo maVille';
-    logoImg.style.height = '40px';
-    logoImg.style.marginRight = '10px';
-    header.prepend(logoImg);
+  function openSidebar() {
+    sidebar?.classList.add('open');
+    sidebarOverlay?.classList.add('active');
+    document.body.classList.add('menu-open');
+  }
 
+  function closeSidebar() {
+    sidebar?.classList.remove('open');
+    sidebarOverlay?.classList.remove('active');
+    document.body.classList.remove('menu-open');
+  }
 
-    button.addEventListener('click', async()=>{
-        const ville = input.value.trim();
+  mobileMenuBtn?.addEventListener('click', openSidebar);
+  closeSidebarBtn?.addEventListener('click', closeSidebar);
+  sidebarOverlay?.addEventListener('click', closeSidebar);
 
-        if(!ville){
-           resulDiv.innerHTML = "<p style='color:red;'>Veuillez entrer un nom de ville.</p>";
-           return;
-        }
+  const favorites = new Set(JSON.parse(localStorage.getItem('maVille_favs') || '["Arles"]'));
 
-        try{
-            const features = await api.searchCity(ville);
+  const appState = {
+    cityData: null,
+    cityPhoto: null,
+    communeStats: null,
+    airAndUV: null,
+    forecast7Days: [],
+    lat: null,
+    lon: null,
+    meteoData: null,
+    error: null,
+    loading: true,
+    isFavorite: false
+  };
 
-            if(features.length === 0){
-                resulDiv.innerHTML = `<p style='color:red; text-align:center'>Aucune ville trouvée pour "${ville}".</p>`;
-                return;
-            }
+  const pageHandlers = {
+    onToggleFavorite: (cityName) => {
+      if (!cityName) return;
+      if (favorites.has(cityName)) {
+        favorites.delete(cityName);
+      } else {
+        favorites.add(cityName);
+      }
+      localStorage.setItem('maVille_favs', JSON.stringify([...favorites]));
+      appState.isFavorite = favorites.has(cityName);
+      router.navigate(router.currentPage, appState, pageHandlers);
+    },
+    onNavigate: (pageKey) => {
+      router.navigate(pageKey, appState, pageHandlers);
+    }
+  };
 
-            const villeaff = features[0].properties;
-            const [lon , lat] = features[0].geometry.coordinates;
+  renderFooter(footerContainer, pageHandlers);
 
-            const meteoData = await meteo.getMeteo (lat , lon);
-            if(!meteoData){
-                meteoDetails.innerHTML = "<p style='color:red;'>Impossible de récupérer les données météorologiques.</p>";
-                return;
-            }
-
-            resulDiv.innerHTML = `
-            <div class="ville-info" style="background:#bad8ec; padding:1rem; border-radius:15px; box-shadow:0 4px 10px rgba(0,0,0,0.1)">
-                <h2 style=" text-decoration: underline">Information sur la ville :</h2>
-                <p><strong>ville : </strong> ${villeaff.city}</p>
-                <p><strong>Code postal : </strong> ${villeaff.postcode}</p>
-                <p><strong>Région : </strong> ${villeaff.context}</p>
-                <p><strong>Latitude : </strong> ${lat}</p>
-                <p><strong>Longitude : </strong>${lon}</p>
-
-            </div>
-        `;
-           meteoDetails.innerHTML = `
-           <div class="meteo-overview" style="background:whitesmoke; padding:1rem; border-radius:15px; box-shadow:0 4px 10px rgba(0,0,0,0.1)">
-              <h2>Données Méteologiques :</h2>
-            <h2 style="text-align:center">${villeaff.city}</h2>
-            <div class="temperature">${Math.round(meteoData.main.temp)}°C</div>
-            <p>${meteoData.weather[0].description}</p>
-
-            <div class="meteo-cards">
-                <div class="meteo-card">
-                   <p><strong>Humidité</strong></p>
-                   <p>${meteoData.main.humidity} %</p>
-            </div>
-            <div class="meteo-card">
-                  <p><strong>Vent</strong></p>
-                  <p>${(meteoData.wind.speed * 3.6).toFixed(1)} km/h</p>
-            </div>
-            <div class="meteo-card">
-                 <p><strong>Température min</strong></p>
-                 <p>${meteoData.main.temp_min} °C</p>
-            </div>
-            <div class="meteo-card">
-                 <p><strong>Température max</strong></p>
-                 <p>${meteoData.main.temp_max} °C</p>
-            </div>
-    
-            <div class="meteo-card">
-                 <p><strong>Pression</strong></p>
-                 <p>${meteoData.main.pressure} hPa</p>
-            </div>
-             
-            <div class="meteo-card">
-                 <p><strong>Visibilité</strong></p>
-                 <p>${(meteoData.visibility / 1000).toFixed(1)} km</p>
-            </div>
-            <div class="meteo-card
-        </div>
-     `;
-
-        }
-        catch(error){
-            console.error("Erreur :", error);
-            resulDiv.innerHTML = "<p style='color:red;'>Une erreur est survenue lors de la recherche.</p>";
-            
-        }
+  document.querySelectorAll('.menu-link').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      router.navigate(btn.dataset.page, appState, pageHandlers);
+      closeSidebar();
     });
+  });
+
+  async function chargerCoordonnees(lat, lon, fallbackProps = {}) {
+    appState.loading = true;
+    appState.error = null;
+    router.navigate(router.currentPage, appState, pageHandlers);
+
+    try {
+      const [geoFeatures, meteoData, airAndUV, forecast7Days] = await Promise.all([
+        api.reverseGeocode(lat, lon),
+        meteo.getMeteo(lat, lon),
+        meteo.getAirAndUV(lat, lon),
+        meteo.getForecast7Days(lat, lon)
+      ]);
+
+      if (!meteoData) {
+        appState.loading = false;
+        appState.error = 'Impossible de récupérer les données météorologiques.';
+        router.navigate(router.currentPage, appState, pageHandlers);
+        return;
+      }
+
+      const props = geoFeatures?.[0]?.properties || {
+        city: fallbackProps.city || meteoData.name || 'Arles',
+        citycode: fallbackProps.citycode || '13004',
+        postcode: fallbackProps.postcode || '13200',
+        context: fallbackProps.context || "Provence-Alpes-Côte d'Azur"
+      };
+
+      const cityName = props.city || props.name || 'Arles';
+      const [cityPhoto, communeStats] = await Promise.all([
+        api.getCityPhoto(cityName),
+        api.getCommuneStats(props.citycode)
+      ]);
+
+      appState.cityData = { ...props, city: cityName };
+      appState.cityPhoto = cityPhoto;
+      appState.communeStats = communeStats;
+      appState.airAndUV = airAndUV;
+      appState.forecast7Days = forecast7Days;
+      appState.lat = lat;
+      appState.lon = lon;
+      appState.meteoData = meteoData;
+      appState.isFavorite = favorites.has(cityName);
+      appState.loading = false;
+
+      router.navigate(router.currentPage, appState, pageHandlers);
+    } catch (err) {
+      console.error(err);
+      appState.loading = false;
+      appState.error = 'Erreur lors du chargement des informations.';
+      router.navigate(router.currentPage, appState, pageHandlers);
+    }
+  }
+
+  async function rechercherVille(nomVille) {
+    const query = (nomVille ?? input.value).trim();
+    if (!query) {
+      appState.error = 'Veuillez entrer un nom de ville.';
+      router.navigate(router.currentPage, appState, pageHandlers);
+      return;
+    }
+
+    appState.loading = true;
+    appState.error = null;
+    router.navigate(router.currentPage, appState, pageHandlers);
+
+    try {
+      const features = await api.searchCity(query);
+      if (!features || features.length === 0) {
+        appState.loading = false;
+        appState.error = `Aucune ville trouvée pour "${query}".`;
+        router.navigate(router.currentPage, appState, pageHandlers);
+        return;
+      }
+
+      const [lon, lat] = features[0].geometry.coordinates;
+      await chargerCoordonnees(lat, lon, features[0].properties);
+    } catch (err) {
+      console.error(err);
+      appState.loading = false;
+      appState.error = 'Une erreur est survenue lors de la recherche.';
+      router.navigate(router.currentPage, appState, pageHandlers);
+    }
+  }
+
+  button.addEventListener('click', () => rechercherVille());
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') rechercherVille();
+  });
+
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        chargerCoordonnees(pos.coords.latitude, pos.coords.longitude);
+      },
+      () => {
+        rechercherVille('Arles');
+      },
+      { timeout: 6000 }
+    );
+  } else {
+    rechercherVille('Arles');
+  }
 });

@@ -1,0 +1,15 @@
+:root {
+  --sidebar-bg-top: #0f483a;
+  --sidebar-bg-bottom: #0a342a;
+  --sidebar-active: #1fa372;
+  --sidebar-text: #e6f4ef;
+  --sidebar-muted: #9fd3c1;
+
+  --bg-page: #edf2f6;
+  --bg-card: #ffffff;
+  --text-primary: #14262e;
+  --text-secondary: #5c707a;
+  --border-subtle: #e1e8ef;
+  --accent-green: #189668;
+  --accent-green-dark: #117550;
+}
